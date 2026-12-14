@@ -37,6 +37,7 @@
 .organizer-stats dd { margin: 0; }
 .organizer-done { display: flex; gap: 7px; align-items: center; color: #b8f1d8; }
 .organizer-invite { flex-wrap: wrap; align-items: center; }
+.organizer-invitation a { color: var(--gold); text-decoration: underline; }
 .organizer-invite code { border: 1px solid #ffffff20; border-radius: 8px; padding: 9px; color: var(--gold); font-size: 1.1rem; }
 .organizer-dialog { margin: auto; inset: 0; width: min(430px, calc(100% - 28px)); color: var(--cream); }
 .organizer-dialog:not([open]) { display: none; }

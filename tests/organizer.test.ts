@@ -30,11 +30,17 @@ it('protege a lista e os convites e só registra o sorteio após confirmar a lis
     const noel = state.body.participants.find((person: { name: string }) => person.name === 'Noel')
     const invitation = await auth(agent.post('/api/organizer/participants/' + noel.id + '/invite')).send({ replace: false }).expect(200)
     expect(invitation.body.code).toHaveLength(8)
+    expect(invitation.body.url).toBe(settings.origin + '/')
     await auth(agent.post('/api/organizer/participants/' + noel.id + '/invite')).send({ replace: false }).expect(409)
     await agent.get('/api/organizer/state').expect(200).expect(response => {
       expect(response.text).not.toContain(invitation.body.code)
     })
     await auth(agent.post('/api/organizer/draw')).send({ confirm: true, roster: state.body.roster }).expect(200, { count: people.length + 1 })
+    const guest = request.agent(service)
+    await auth(guest.post('/api/auth/code')).send({ code: invitation.body.code }).expect(204)
+    await guest.get('/api/me').expect(200).expect(response => {
+      expect(response.body).toMatchObject({ name: 'Noel', available: true })
+    })
     await auth(agent.post('/api/organizer/draw')).send({ confirm: true, roster: state.body.roster }).expect(409)
     await auth(agent.delete('/api/organizer/participants/' + noel.id)).expect(409)
     await agent.get('/api/organizer/state').expect(200).expect(response => {

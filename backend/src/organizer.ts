@@ -98,7 +98,7 @@ export function organizerRoutes(db: Store, settings: Config, loginLimit: Request
       const { code, hash } = issueCode(db, settings.secret)
       db.prepare('UPDATE participants SET code_hash=? WHERE id=?').run(hash, id)
       db.prepare('DELETE FROM sessions WHERE participant=?').run(id)
-      return { name, code }
+      return { name, code, url: new URL('/', settings.origin).href }
     }).immediate()
     res.json(invitation)
   })

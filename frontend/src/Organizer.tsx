@@ -5,7 +5,7 @@ import './organizer.css'
 
 type Person = { id: string; name: string; invited: boolean }
 type Dashboard = { name: string; year: number; drawn: boolean; enabled: boolean; roster: string; participants: Person[] }
-type Invitation = { name: string; code: string }
+type Invitation = { name: string; code: string; url: string }
 type Action = { kind: 'draw' } | { kind: 'remove'; person: Person } | { kind: 'replace'; person: Person }
 const actionCopy = {
   draw: { title: 'Confirmar sorteio', button: 'Realizar sorteio' },
@@ -197,12 +197,16 @@ export default function Organizer() {
     <dialog ref={inviteDialog} className="organizer-dialog" onClose={() => { setInvitation(null); setStatus('') }}>
       {invitation && <section className="organizer-invitation">
         <div className="organizer-section-title"><KeyRound size={20} /><h2>Convite de {invitation.name}</h2></div>
-        <p>Guarde este código e envie apenas para {invitation.name}.</p>
+        <p>{invitation.name} deve usar este código no <a href={invitation.url} target="_blank" rel="noopener noreferrer">link do evento</a>.</p>
+        {['localhost', '127.0.0.1', '[::1]'].includes(new URL(invitation.url).hostname) &&
+          <p>O link deste evento local abre no mesmo computador que roda o painel.</p>}
         <div className="organizer-invite"><code>{invitation.code}</code><button className="secondary" onClick={() => {
-          if (!navigator.clipboard) { setStatus('Selecione o código para copiá-lo.'); return }
-          void navigator.clipboard.writeText(invitation.code).then(() => setStatus('Código copiado.'))
-            .catch(() => setStatus('Selecione o código para copiá-lo.'))
-        }}><Copy size={17} /> Copiar</button></div>
+          if (!navigator.clipboard) { setStatus('Copie o link do evento e o código.'); return }
+          const text = 'Olá, ' + invitation.name + '! Entre no nosso Amigo Secreto em ' +
+            invitation.url + '\nSeu código: ' + invitation.code
+          void navigator.clipboard.writeText(text).then(() => setStatus('Link e código copiados.'))
+            .catch(() => setStatus('Copie o link do evento e o código.'))
+        }}><Copy size={17} /> Copiar convite</button></div>
         {status && <p role="status">{status}</p>}
         <button className="text-button" onClick={() => inviteDialog.current?.close()}>Ocultar código</button>
       </section>}
