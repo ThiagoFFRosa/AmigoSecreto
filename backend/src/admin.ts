@@ -6,6 +6,7 @@ import { config, type Config } from './config.js'
 import { ceremonyState } from './ceremony.js'
 import { active, addParticipant, assertEditable, checkDraw, draw, event, invalidateDraw, issueCode, openStore, seed, type Store } from './database.js'
 import { migrations } from './migrations.js'
+import { createOrganizerCode } from './organizer.js'
 
 const [command = 'help', ...provided] = process.argv.slice(2)
 const args = provided.filter(value => !value.startsWith('--'))
@@ -62,7 +63,7 @@ const eventInput = z.object({
 
 async function run() {
   if (command === 'help') {
-    show('migrate | seed [arquivo.json] | participants:list | participants:add NOME | participants:edit ID NOME | participants:remove ID | codes:generate | codes:rotate ID | messages:export | event:configure JSON | draw:validate | draw:execute | draw:invalidate | status | ceremony:code | ceremony:status | backup:create | backup:restore ARQUIVO')
+    show('migrate | seed [arquivo.json] | participants:list | participants:add NOME | participants:edit ID NOME | participants:remove ID | codes:generate | codes:rotate ID | messages:export | event:configure JSON | draw:validate | draw:execute | draw:invalidate | status | ceremony:code | ceremony:status | organizer:code | backup:create | backup:restore ARQUIVO')
     return
   }
   const settings = config()
@@ -157,6 +158,16 @@ async function run() {
         break
       }
       case 'ceremony:code': confirm(); exportCodes(db, settings, undefined, true); break
+      case 'organizer:code': {
+        confirm()
+        const file = join(directory(settings, 'distribution'), 'organizador-' + stamp() + '.txt')
+        db.transaction(() => {
+          const code = createOrganizerCode(db, settings.secret)
+          writeFileSync(file, code + '\n', { flag: 'wx', mode: 0o600 })
+        }).immediate()
+        show('Código do organizador salvo em ' + file)
+        break
+      }
       case 'backup:create': {
         const path = join(directory(settings, 'backups'), 'evento-' + stamp() + '.sqlite')
         await db.backup(path)

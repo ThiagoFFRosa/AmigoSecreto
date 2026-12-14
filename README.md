@@ -33,8 +33,11 @@ Para testar com nomes fictícios use `npm run test:e2e` ou o ensaio. O seed e as
 | `status` | Mostra contagens de códigos, pedidos e revelações |
 | `ceremony:code --confirmar` | Gera ou troca o código exclusivo de apresentador |
 | `ceremony:status` | Mostra etapa e contagens das entregas |
+| `organizer:code --confirmar` | Gera o código do painel `/organizador` em um arquivo privado e encerra as sessões anteriores do organizador |
 | `backup:create` | Salva um snapshot consistente do banco e das mídias |
 | `backup:restore ARQUIVO --confirmar --servidor-parado` | Restaura um snapshot após parar a aplicação |
+
+Abra `/organizador` com o código gerado por `organizer:code` para revisar a lista, emitir códigos de convite e confirmar o sorteio. O painel mostra o status do sorteio. Cada resultado é entregue apenas à pessoa autorizada no fluxo de participante.
 
 Além de `date`, `minimum` e `maximum`, o JSON aceita `name`, `welcome`, `audio`, `drawEnabled` e `ceremonyEnabled`. Use uma data ISO 8601 com o fuso explícito `-03:00` para um horário em São Paulo. Os valores são em reais inteiros. Use `null` para limpar a data. A cerimônia começa desabilitada e pode ser habilitada com `{"ceremonyEnabled":true}` quando estiver pronta para uso.
 

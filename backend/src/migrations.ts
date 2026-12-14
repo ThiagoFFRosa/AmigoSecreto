@@ -63,4 +63,10 @@ export const migrations = [
   );
   `,
   'ALTER TABLE participants ADD COLUMN experience_step INTEGER NOT NULL DEFAULT 0 CHECK (experience_step BETWEEN 0 AND 5);',
+  `
+  ALTER TABLE event ADD COLUMN organizer_hash TEXT;
+  CREATE TABLE organizer_sessions (
+    token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL
+  );
+  `,
 ]

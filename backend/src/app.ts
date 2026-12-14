@@ -9,6 +9,7 @@ import { authentication } from './auth.js'
 import { advanceCeremony, ceremonyState } from './ceremony.js'
 import type { Config } from './config.js'
 import { AppError, event, getAssignment, type Participant, type Store } from './database.js'
+import { organizerRoutes } from './organizer.js'
 import { audio, getWish, image, saveWish } from './wishes.js'
 
 const credentials = z.object({ code: z.string().min(1).max(64) })
@@ -66,6 +67,7 @@ export function createApp(db: Store, config: Config) {
     message: { error: 'Aguarde um instante antes de enviar mais arquivos.' },
   })
   const auth = authentication(db, config)
+  app.use('/api/organizer', organizerRoutes(db, config, loginLimit))
   const me = (req: Request) => auth.requireRole(req, 'participant')
   const presenter = (req: Request) => {
     auth.requireRole(req, 'presenter')
@@ -149,7 +151,7 @@ export function createApp(db: Store, config: Config) {
   const build = resolve('frontend/dist')
   if (existsSync(resolve(build, 'index.html'))) {
     app.use(express.static(build))
-    app.get(['/', '/live', '/live/ensaio'], (_req, res) => { res.sendFile(resolve(build, 'index.html')) })
+    app.get(['/', '/live', '/live/ensaio', '/organizador'], (_req, res) => { res.sendFile(resolve(build, 'index.html')) })
   }
   const errors: ErrorRequestHandler = (error, _req, res, next) => {
     if (res.headersSent) { next(error); return }
