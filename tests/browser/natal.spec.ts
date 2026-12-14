@@ -8,6 +8,24 @@ const test = base.extend({
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
 }
+async function checkGlass(page: Page, webkit: boolean) {
+  const card = page.locator('[data-story-card="invite"]:not([data-glass-shell])')
+  const glass = card.locator('.story-glass')
+  const filter = () => glass.evaluate(node => getComputedStyle(node).backdropFilter)
+  await expect(glass).toBeVisible()
+  const frame = await card.boundingBox()
+  const viewport = page.viewportSize()
+  expect(frame && viewport && Math.abs(frame.x + frame.width / 2 - viewport.width / 2)).toBeLessThan(2)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(0, 0, 0)')
+  const refraction = webkit ? () => glass.locator('[data-glass-lens]').evaluate(node => getComputedStyle(node).filter) : filter
+  await expect.poll(refraction).toContain('url(')
+  const reduce = page.getByRole('button', { name: 'Reduzir animações' })
+  await reduce.click()
+  await expect.poll(filter).toContain('blur(12px)')
+  await expect(page.getByLabel('Seu código secreto')).toBeEditable()
+  await reduce.click()
+  await expect.poll(refraction).toContain('url(')
+}
 async function login(page: Page, code: string) {
   await page.goto('/')
   await page.getByLabel('Seu código secreto').fill(code)
@@ -16,6 +34,7 @@ async function login(page: Page, code: string) {
 async function firstSlides(page: Page, capture?: (name: string) => Promise<unknown>) {
   await page.getByRole('button', { name: 'Começar' }).click()
   await page.getByRole('heading', { name: 'VOCÊ!' }).waitFor()
+  await expect(page.getByRole('main')).toBeFocused()
   await capture?.('introducao')
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
   await page.getByRole('button', { name: 'Escolher meu pedido' }).click()
@@ -33,17 +52,25 @@ async function reveal(page: Page, capture: (name: string) => Promise<unknown>) {
 }
 
 test('convite, pedido, retomada, revelação, edição e repetição', async ({ page }, info) => {
+  if (info.project.name === 'webkit-iphone') test.setTimeout(90_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  const capture = async (name: string) => { await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true, animations: 'disabled' }) }
+  const capture = async (name: string) => {
+    await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true, animations: 'disabled', scale: 'css' })
+  }
   const index = ['chrome-tv', 'chrome-android', 'webkit-iphone'].indexOf(info.project.name)
   await page.goto('/')
   const publicHtml = (await page.request.get('/')).text()
   expect(await publicHtml).toContain('Uma surpresa especial')
   expect(await publicHtml).not.toContain(codes[index])
   await noOverflow(page)
+  await checkGlass(page, info.project.name === 'webkit-iphone')
   await capture('convite')
   await login(page, codes[index])
+  const welcomeGlass = page.locator('[data-story-card="welcome"] .story-glass')
+  await expect(welcomeGlass).toBeVisible()
+  await expect.poll(() => welcomeGlass.evaluate(node => getComputedStyle(node).backdropFilter))
+    .toContain(info.project.name === 'webkit-iphone' ? 'blur(12px)' : 'url(')
   await expect(page.getByRole('heading', { name: /Olá,/ })).toBeVisible()
   await capture('saudacao')
   await firstSlides(page, capture)
@@ -59,6 +86,7 @@ test('convite, pedido, retomada, revelação, edição e repetição', async ({ 
   const name = await page.locator('.result-name').innerText()
   await page.getByRole('button', { name: 'Editar meu pedido' }).click()
   await expect(page.getByRole('textbox', { name: /gostaria de ganhar/ })).toBeVisible()
+  await expect(page.locator('[data-story-card="edit"] .story-glass')).toBeVisible()
   await capture('edicao')
   await page.getByRole('textbox', { name: /gostaria de ganhar/ }).fill('Agora quero um livro')
   await page.getByRole('button', { name: 'Salvar meu pedido' }).click()

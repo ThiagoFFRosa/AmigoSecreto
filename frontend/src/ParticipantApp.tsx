@@ -3,8 +3,9 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Gift, LockKeyhole, LogOut, PenLine, RotateCcw, Sparkles } from 'lucide-react'
 import { Access } from './Access'
 import { api, ApiError, mediaUrl, message, type EventInfo, type Me, type Result, type Wish } from './api'
-import { Atmosphere, Controls, playSound, useSettings } from './atmosphere'
+import { Controls, playSound, useSettings } from './atmosphere'
 import { AudioPlayer, WishImage } from './media'
+import { StoryCard, type StoryTheme } from './StoryCard'
 
 const WishEditor = lazy(() => import('./WishEditor'))
 const Reveal = lazy(() => import('./Reveal'))
@@ -12,6 +13,7 @@ const BlurText = lazy(() => import('./react-bits/BlurText'))
 const GradientText = lazy(() => import('./react-bits/GradientText'))
 const currency = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const titles = ['Boas-vindas', 'Sobre você', 'O presente', 'Seu pedido', 'Tudo pronto', 'A revelação', 'Seu amigo secreto']
+const themes: StoryTheme[] = ['welcome', 'intro', 'budget', 'wish', 'thanks', 'reveal', 'result']
 
 function Countdown({ date }: { date: string | null }) {
   const [now, setNow] = useState(Date.now)
@@ -63,7 +65,11 @@ export function ParticipantApp() {
   const [moving, setMoving] = useState(false)
   const moveLock = useRef(false)
   const gesture = useRef<number | null>(null)
-  const scene = useRef<HTMLElement>(null)
+  const focusScene = useCallback((node: HTMLElement | null) => {
+    if (!node) return
+    node.focus({ preventScroll: true })
+    window.scrollTo({ top: 0 })
+  }, [])
 
   const load = useCallback(async () => {
     const info = await api<EventInfo>('/event/public')
@@ -83,12 +89,6 @@ export function ParticipantApp() {
   }, [])
 
   useEffect(() => { void load().catch(failure => { setError(message(failure)); setStarted(true) }) }, [load])
-  useEffect(() => {
-    if (person) {
-      scene.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0 })
-    }
-  }, [slide, editing, person?.name])
   useEffect(() => {
     if (!person || slide !== 6 || editing) return
     let current = true
@@ -174,7 +174,7 @@ export function ParticipantApp() {
   } else if (slide === 1) {
     content = <><p className="scene-copy">Antes de dizer quem é seu amigo secreto, queremos saber algumas coisas sobre…</p>
       <h1 className="focus-word">{settings.gentle ? 'VOCÊ!' : <Suspense fallback="VOCÊ!">
-        <GradientText colors={['#fff4e0','#f4ce7a','#ffc7ce','#fff4e0']} animationSpeed={8}>VOCÊ!</GradientText>
+        <GradientText colors={['#fff2ff','#ffd8fb','#bcd0ff','#fff2ff']} animationSpeed={8}>VOCÊ!</GradientText>
       </Suspense>}</h1>{next()}</>
   } else if (slide === 2) {
     content = <><Gift className="hero-icon" aria-hidden="true" /><h1>O que você quer ganhar de Natal?</h1>
@@ -190,12 +190,11 @@ export function ParticipantApp() {
   } else if (result) {
     content = <><p className="eyebrow">SEU AMIGO SECRETO É...</p>
       <h1 className="result-name">{settings.gentle ? result.name : <Suspense fallback={result.name}>
-        <GradientText colors={['#fff4e0','#f4ce7a','#f7a98e','#fff4e0']} animationSpeed={9}>{result.name}</GradientText>
+        <GradientText colors={['#edfff6','#b5ffe1','#e5e5ff','#edfff6']} animationSpeed={9}>{result.name}</GradientText>
       </Suspense>}</h1>
       <WishDisplay result={result} /></>
   }
-  return <div className={'story story-' + (editing ? 'edit' : slide)}>
-    <Atmosphere gentle={settings.gentle} />
+  return <div className="story">
     <header className="story-header">
       {!editing && <div className="story-progress" role="progressbar" aria-label={titles[slide]} aria-valuemin={1} aria-valuemax={7} aria-valuenow={slide + 1}>
         {titles.map((title, index) => <span key={title} className={index <= slide ? 'filled' : ''} />)}
@@ -208,9 +207,11 @@ export function ParticipantApp() {
       </div>
     </header>
     <AnimatePresence mode="wait" initial={false}>
-      <motion.main key={editing ? 'edit' : slide} ref={scene} tabIndex={-1} className="scene"
-        initial={settings.gentle ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }}
-        exit={settings.gentle ? { opacity: 1 } : { opacity: 0, y: -15 }} transition={{ duration: settings.gentle ? 0 : .3 }}
+      <motion.main key={editing ? 'edit' : slide} ref={focusScene} tabIndex={-1} className="scene"
+        initial={settings.gentle ? false : { opacity: 0, y: 22, scale: .98, rotate: 1, filter: 'blur(4px)' }}
+        animate={{ opacity: 1, y: 0, scale: 1, rotate: 0, filter: 'none' }}
+        exit={settings.gentle ? { opacity: 1 } : { opacity: 0, y: -16, scale: .98, rotate: -1, filter: 'blur(4px)' }}
+        transition={{ duration: settings.gentle ? 0 : .31, ease: [.22, .65, .3, 1] }}
         onTouchStart={event => { gesture.current = event.touches[0].clientX }}
         onTouchEnd={event => {
           const start = gesture.current
@@ -220,9 +221,11 @@ export function ParticipantApp() {
           if (distance < -90) move(slide + 1)
           if (distance > 90 && slide > 0) move(slide - 1)
         }}>
-        {content}
-        {notice && slide === 6 && !editing && <p role="status" className="saved-notice">{notice}</p>}
-        {error && <p role="alert" className="error">{error}</p>}
+        <StoryCard theme={editing ? 'edit' : themes[slide]} gentle={settings.gentle}>
+          {content}
+          {notice && slide === 6 && !editing && <p role="status" className="saved-notice">{notice}</p>}
+          {error && <p role="alert" className="error">{error}</p>}
+        </StoryCard>
     </motion.main></AnimatePresence>
     <footer className="story-footer">
       {replay && slide !== 3 && slide !== 5 && <button type="button" className="text-button" disabled={locked} onClick={() => void leaveReplay()}>Pular para o resultado</button>}
