@@ -2,19 +2,53 @@
 
 Convite natalino em sete cenas, pedidos multimídia e cerimônia de entrega dos presentes. A experiência individual está em `/`, o palco em `/live` e o ensaio independente em `/live/ensaio`.
 
-## Rodar localmente
+## Instalação no Windows
 
-Use Node.js 22.12+ ou 24 e instale FFmpeg e FFprobe para enviar ou gravar áudio.
+Instale Git, Node.js 22.12+ da série 22 ou Node.js 24, FFmpeg e FFprobe. Verifique com `git --version`, `node --version`, `ffmpeg -version` e `ffprobe -version` no PowerShell.
 
-```bash
+### Instalar e abrir o site
+
+```powershell
+git clone https://github.com/ThiagoFFRosa/AmigoSecreto.git
+cd AmigoSecreto
 npm ci
-npm run seed
-npm run dev
+Copy-Item .env.example .env
 ```
 
-Abra [http://localhost:5173](http://localhost:5173). O seed usa `data/local/participants.json` por padrão. Na pasta original do projeto, o arquivo privado já contém os 22 participantes fornecidos. Em outro computador, copie o arquivo por um canal privado ou crie um JSON UTF-8 com uma lista de nomes e execute `npm run seed -- caminho/participants.json`. A ordem do arquivo identifica cada entrada do seed e deve ser preservada. Para mudanças posteriores use a CLI. Participantes com o mesmo nome têm IDs independentes.
+Se você já está na pasta do projeto, pule o clone e preserve seu `.env` existente. Para abrir o build completo em um único endereço, configure `PUBLIC_ORIGIN=http://127.0.0.1:4190` e `PORT=4190` no `.env`. Depois execute cada comando na ordem indicada.
 
-Para testar com nomes fictícios use `npm run test:e2e` ou o ensaio. O seed e as migrations só inicializam os dados. A data da cerimônia começa vazia e a saudação usa uma mensagem natalina até sua configuração.
+```powershell
+npm run migrate
+npm run build
+npm start
+```
+
+Mantenha o terminal aberto. O [convite](http://127.0.0.1:4190/) e o [painel do organizador](http://127.0.0.1:4190/organizador) abrem no mesmo computador. O [ensaio da cerimônia](http://127.0.0.1:4190/live/ensaio) usa dados fictícios. Para editar o código com atualização automática, use `PUBLIC_ORIGIN=http://localhost:5173`, `PORT=3000` e `npm run dev`.
+
+### Configurar o evento
+
+Em uma instalação nova, cadastre os participantes no painel ou salve um JSON UTF-8 com uma lista de nomes, como `["Alex", "Isa"]`, em `data/local/participants.json` e rode `npm run seed`. Use o diretório indicado em `DATA_DIR` caso tenha alterado o padrão. Preserve a ordem do arquivo quando repetir o seed. O seed apenas cadastra participantes.
+
+```powershell
+node --env-file-if-exists=.env --import tsx backend/src/admin.ts organizer:code --confirmar
+```
+
+Gere o código somente se precisar de um novo acesso. O comando grava o código em `DATA_DIR/distribution` e encerra as sessões anteriores do organizador. Entre no painel, confira a lista e use **Realizar sorteio** quando estiver pronto. Use **Copiar convite** para enviar o endereço daquele evento junto com o código de cada participante. O endereço local só abre no computador que roda o servidor. Para convidados abrirem de outros aparelhos, use o endereço HTTPS do evento publicado.
+
+### Levar um evento existente para outro computador
+
+1. Na instalação atual, execute `npm run admin -- backup:create` e guarde o arquivo indicado. O backup inclui os participantes, as mídias, o sorteio, os verificadores dos códigos e o andamento da cerimônia.
+2. Transfira o backup por um canal privado. Preserve também a chave HMAC original. Se você usa `APP_SECRET`, copie seu valor para o `.env` de destino. Se deixou a variável vazia em desenvolvimento, use o valor do arquivo `.secret` guardado em `DATA_DIR` como `APP_SECRET` no destino.
+3. Com o servidor de destino parado, restaure o backup e aplique as migrations. Use um caminho real no lugar de `C:\backups\evento.sqlite`.
+
+```powershell
+node --env-file-if-exists=.env --import tsx backend/src/admin.ts backup:restore "C:\backups\evento.sqlite" --confirmar --servidor-parado
+npm run migrate
+npm run admin -- status
+npm start
+```
+
+O GitHub contém o código e as instruções. Os nomes do evento, o banco, os convites, os backups e os segredos ficam no armazenamento privado. Para levar o sorteio atual a uma VPS, siga este procedimento de restauração e configure o HTTPS em [Produção em VPS Linux](#produção-em-vps-linux).
 
 ## Operação
 
