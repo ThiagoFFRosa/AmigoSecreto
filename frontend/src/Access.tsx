@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowRight, KeyRound, LockKeyhole, Sparkle, TvMinimal } from 'lucide-react'
 import { Link } from 'react-router'
 import { api, message, type EventInfo } from './api'
-import { Brand, Controls, type Settings } from './atmosphere'
+import type { Settings } from './atmosphere'
 import { StoryCard } from './StoryCard'
 
 export function CodeForm({ live = false, onSuccess }: { live?: boolean; onSuccess: () => Promise<void> }) {
@@ -34,7 +34,6 @@ export function CodeForm({ live = false, onSuccess }: { live?: boolean; onSucces
 
 export function Access({ event, settings, onSuccess }: { event: EventInfo; settings: Settings; onSuccess: () => Promise<void> }) {
   return <div className="landing">
-    <header className="landing-header"><Brand /><Controls settings={settings} audio={event.audio} /></header>
     <main className="invitation">
       <StoryCard theme="invite" gentle={settings.gentle}>
         <div className="invitation-copy">

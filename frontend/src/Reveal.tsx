@@ -23,6 +23,7 @@ export default function Reveal({ settings, sound, onReveal, onContinue, onSkip, 
 }) {
   const scope = useRef<HTMLDivElement>(null)
   const timeline = useRef<gsap.core.Timeline | null>(null)
+  const awaitingResult = useRef(false)
   const mounted = useRef(true)
   const lock = useRef(false)
   const [working, setWorking] = useState(false)
@@ -31,7 +32,7 @@ export default function Reveal({ settings, sound, onReveal, onContinue, onSkip, 
   useEffect(() => { onLock(working); return () => onLock(false) }, [working, onLock])
   useEffect(() => {
     mounted.current = true
-    const visibility = () => timeline.current?.paused(document.hidden)
+    const visibility = () => timeline.current?.paused(document.hidden || awaitingResult.current)
     document.addEventListener('visibilitychange', visibility)
     return () => {
       mounted.current = false
@@ -45,35 +46,41 @@ export default function Reveal({ settings, sound, onReveal, onContinue, onSkip, 
     setWorking(true)
     setError('')
     if (sound) playSound('drum')
-    const animation = timeline.current = gsap.timeline({ paused: document.hidden })
-    const ready = settings.gentle ? Promise.resolve() : new Promise<void>(resolve => {
+    const animation = timeline.current = settings.gentle ? null : gsap.timeline({ paused: true })
+    const ready = !animation ? Promise.resolve() : new Promise<void>(resolve => {
       const gift = scope.current!.querySelector('.gift')
       const halo = scope.current!.querySelector('.reveal-halo')
       animation.fromTo(gift, { y: 0, rotation: 0 }, { y: -28, duration: .65, ease: 'power2.out' })
         .fromTo(halo, { opacity: .1, scale: .7 }, { opacity: .8, scale: 1.05, duration: .7 }, 0)
         .to(gift, { rotation: 4, duration: .11, yoyo: true, repeat: 5 })
-        .call(resolve)
+        .addPause('+=0', () => {
+          awaitingResult.current = true
+          resolve()
+        })
+    })
+    const opened = !animation ? Promise.resolve() : new Promise<void>(resolve => {
+      animation.to(scope.current!.querySelector('.gift-bow'), { x: 35, rotation: 27, opacity: 0, duration: .26 })
+        .to(scope.current!.querySelector('.gift-lid'), { y: -80, rotation: -25, opacity: 0, duration: .54, ease: 'power3.out' }, '<')
+        .to(scope.current!.querySelector('.reveal-halo'), { scale: 1.5, opacity: 1, duration: .55 }, '<')
+        .eventCallback('onComplete', resolve)
     })
     try {
+      animation?.paused(document.hidden)
       await ready
       if (!mounted.current) return
       const value = await onReveal()
       if (!mounted.current) return
-      if (!settings.gentle) {
-        await new Promise<void>(resolve => {
-          animation.to(scope.current!.querySelector('.gift-bow'), { x: 35, rotation: 27, opacity: 0, duration: .26 })
-            .to(scope.current!.querySelector('.gift-lid'), { y: -80, rotation: -25, opacity: 0, duration: .54, ease: 'power3.out' }, '<')
-            .to(scope.current!.querySelector('.reveal-halo'), { scale: 1.5, opacity: 1, duration: .55 }, '<')
-            .call(resolve)
-        })
-      }
+      awaitingResult.current = false
+      animation?.paused(document.hidden)
+      await opened
       if (!mounted.current) return
       setResult(value)
       if (sound) playSound('reveal')
       void celebrate(settings.gentle)
     } catch (failure) {
-      if (mounted.current) { animation.revert(); setError(message(failure)) }
+      if (mounted.current) { animation?.revert(); setError(message(failure)) }
     } finally {
+      awaitingResult.current = false
       lock.current = false
       if (mounted.current) setWorking(false)
     }

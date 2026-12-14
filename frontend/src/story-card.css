@@ -8,8 +8,12 @@
   --art-y: 22%;
   position: relative;
   isolation: isolate;
-  container-type: inline-size;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
+  min-height: 0;
   border-radius: var(--radius);
   color: #fff8ef;
 }
@@ -44,17 +48,25 @@
 .story-card-content {
   position: relative;
   z-index: 2;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+  scroll-padding-block: 12px;
+}
+
+.story-card-body {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: clamp(495px, calc(100svh - 150px), 680px);
-  min-height: clamp(495px, calc(100dvh - 150px), 680px);
-  padding: clamp(25px, 8cqw, 44px) clamp(17px, 6.1cqw, 35px);
-  gap: clamp(15px, 4.4cqw, 24px);
+  min-height: 100%;
+  padding: clamp(12px, 4cqh, 28px) clamp(17px, 6.1cqw, 35px);
+  gap: clamp(12px, 3.5cqw, 20px);
 }
 
-.story-card-content > * { max-width: 100%; }
+.story-card-body > * { max-width: 100%; }
 .story-card-content :is(h1, .scene-copy) { text-shadow: 0 2px 24px #0009; }
 .story-card-content .eyebrow, .story-card-content .hero-icon { color: var(--accent); }
 .story-card-content :is(.scene-next, .reveal .primary, .wish-actions .primary) {
@@ -109,17 +121,16 @@
   --light: #785b3d;
   --accent: #f8d18a;
 }
-.story-card--invite .story-card-content {
+.story-card--invite .story-card-body {
   align-items: stretch;
   justify-content: flex-end;
-  min-height: initial;
-  padding-top: 205px;
-  padding-top: clamp(195px, 56cqw, 255px);
+  padding-top: 28vh;
+  padding-top: min(38cqh, 65cqw);
 }
 .story-card-photo {
   position: absolute;
   width: 100%;
-  height: clamp(365px, 86cqw, 485px);
+  height: 70%;
   object-fit: cover;
   object-position: center 40%;
 }
@@ -173,13 +184,11 @@
 }
 
 @supports not (width: 1cqw) {
-  .story-card-content { padding-inline: 20px; padding-bottom: 26px; gap: 17px; }
-  .story-card:not(.story-card--invite) .story-card-content { padding-top: 26px; }
+  .story-card-body { padding-inline: 20px; padding-bottom: 18px; gap: 14px; }
+  .story-card:not(.story-card--invite) .story-card-body { padding-top: 18px; }
   .invitation h1 { font-size: clamp(2.5rem, 12vw, 3.8rem); }
-  .story-card-photo { height: 385px; }
 }
 
 @media (max-width: 380px) {
-  .story-card-content { padding-inline: 17px; }
-  .story-card--invite .story-card-content { padding-top: clamp(185px, 55cqw, 208px); }
+  .story-card-body { padding-inline: 17px; }
 }

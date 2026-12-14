@@ -108,7 +108,7 @@ export default function WishEditor({ initial, event, editing, onDone, onExit, on
     {initial.status === 'SURPRISE' && !hasContent && <p>Você escolheu confiar no bom gosto do seu amigo secreto.</p>}
     {error && <p role="alert" className="error">{error}</p>}
     <div className="wish-actions">
-      <button type="submit" className="primary" disabled={!hasContent || active || busy || saved}><Check size={20} /> {saved ? 'Pedido salvo!' : busy ? 'Salvando…' : 'Salvar meu pedido'}</button>
+      <button type="submit" className="primary" disabled={!hasContent || active || busy || saved}><Check size={20} /> {busy || saved ? 'Salvando…' : 'Salvar meu pedido'}</button>
       <button type="button" className="text-button" disabled={active || busy || saved} onClick={editing ? () => void save('PENDING') : () => {
         if (!dirty || window.confirm('Continuar sem salvar estas alterações?')) onDone()
       }}>{editing ? 'Decidir mais tarde' : initial.status !== 'PENDING' ? 'Continuar com meu pedido' : 'Decidir mais tarde'}</button>

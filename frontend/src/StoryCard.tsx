@@ -27,6 +27,8 @@ export function StoryCard({ theme, gentle, children }: { theme: StoryTheme; gent
         saturation={1.18} distortionScale={-54} greenOffset={3} blueOffset={6}
         backdrop={artwork} refraction={!gentle && (theme === 'invite' || nativeRefraction)} />
     </div>
-    <div className="story-card-content">{children}</div>
+    <div className="story-card-content">
+      <div className="story-card-body">{children}</div>
+    </div>
   </div>
 }

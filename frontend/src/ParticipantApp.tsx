@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, Gift, LockKeyhole, LogOut, PenLine, RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, Gift, LogOut, PenLine, RotateCcw, Sparkles } from 'lucide-react'
 import { Access } from './Access'
 import { api, ApiError, mediaUrl, message, type EventInfo, type Me, type Result, type Wish } from './api'
-import { Controls, playSound, useSettings } from './atmosphere'
+import { playSound, useSettings } from './atmosphere'
 import { AudioPlayer, WishImage } from './media'
 import { StoryCard, type StoryTheme } from './StoryCard'
 
@@ -14,6 +14,41 @@ const GradientText = lazy(() => import('./react-bits/GradientText'))
 const currency = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const titles = ['Boas-vindas', 'Sobre você', 'O presente', 'Seu pedido', 'Tudo pronto', 'A revelação', 'Seu amigo secreto']
 const themes: StoryTheme[] = ['welcome', 'intro', 'budget', 'wish', 'thanks', 'reveal', 'result']
+
+function useParticipantViewport() {
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const root = document.documentElement
+    let frame = 0
+    function resize() {
+      if (!viewport) return
+      const keyboardOpen = viewport.scale === 1 && window.innerHeight - viewport.height > 80
+      if (keyboardOpen) root.style.setProperty('--participant-viewport', viewport.height + 'px')
+      else root.style.removeProperty('--participant-viewport')
+      cancelAnimationFrame(frame)
+      if (keyboardOpen) {
+        frame = requestAnimationFrame(() => {
+          const field = document.activeElement
+          if (!(field instanceof HTMLElement) || !field.matches('input, textarea')) return
+          const scrollArea = field.closest('.story-card-content')
+          if (!scrollArea) return
+          const bounds = scrollArea.getBoundingClientRect()
+          const fieldBounds = field.getBoundingClientRect()
+          if (fieldBounds.bottom > bounds.bottom - 12) scrollArea.scrollTop += fieldBounds.bottom - bounds.bottom + 12
+          else if (fieldBounds.top < bounds.top + 12) scrollArea.scrollTop -= bounds.top - fieldBounds.top + 12
+        })
+      }
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    return () => {
+      cancelAnimationFrame(frame)
+      viewport.removeEventListener('resize', resize)
+      root.style.removeProperty('--participant-viewport')
+    }
+  }, [])
+}
 
 function Countdown({ date }: { date: string | null }) {
   const [now, setNow] = useState(Date.now)
@@ -50,6 +85,7 @@ function WishDisplay({ result }: { result: Result }) {
 
 export function ParticipantApp() {
   const settings = useSettings()
+  useParticipantViewport()
   const [event, setEvent] = useState<EventInfo | null>(null)
   const [person, setPerson] = useState<Me | null>(null)
   const [started, setStarted] = useState(false)
@@ -60,11 +96,11 @@ export function ParticipantApp() {
   const [replay, setReplay] = useState(false)
   const [editing, setEditing] = useState(false)
   const [locked, setLocked] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [moving, setMoving] = useState(false)
   const moveLock = useRef(false)
-  const gesture = useRef<number | null>(null)
+  const gesture = useRef<{ x: number; y: number } | null>(null)
   const focusScene = useCallback((node: HTMLElement | null) => {
     if (!node) return
     node.focus({ preventScroll: true })
@@ -90,6 +126,11 @@ export function ParticipantApp() {
 
   useEffect(() => { void load().catch(failure => { setError(message(failure)); setStarted(true) }) }, [load])
   useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 3300)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
     if (!person || slide !== 6 || editing) return
     let current = true
     const refresh = () => {
@@ -113,7 +154,7 @@ export function ParticipantApp() {
     setLeaving(true)
     try {
       await api('/auth/logout', 'POST')
-      setPerson(null); setWish(null); setResult(null); setSlide(0); setReplay(false); setEditing(false); setError(''); setNotice('')
+      setPerson(null); setWish(null); setResult(null); setSlide(0); setReplay(false); setEditing(false); setError(''); setNotice(null)
     } catch (failure) { setError(message(failure)) }
     finally { setLeaving(false) }
   }
@@ -159,7 +200,10 @@ export function ParticipantApp() {
       <Suspense fallback={<p>Carregando seu pedido…</p>}><WishEditor initial={wish} event={event} editing={editing}
         onLock={setLocked} onSkip={replay ? leaveReplay : undefined}
         onExit={() => editing ? setEditing(false) : void move(2, false)} onDone={value => {
-          if (value) { setWish(value); setNotice('Pedido salvo!') }
+          if (value) {
+            setWish(value)
+            setNotice({ text: editing ? 'Pedido atualizado!' : 'Pedido registrado!' })
+          }
           if (editing) setEditing(false)
           else void move(4, !value)
         }} /></Suspense>
@@ -194,43 +238,58 @@ export function ParticipantApp() {
       </Suspense>}</h1>
       <WishDisplay result={result} /></>
   }
+  const complete = slide === 6 && !editing
+  const canSkip = replay && slide < 5 && slide !== 3
+  const canLeave = slide !== 3 && !editing
+
   return <div className="story">
-    <header className="story-header">
-      {!editing && <div className="story-progress" role="progressbar" aria-label={titles[slide]} aria-valuemin={1} aria-valuemax={7} aria-valuenow={slide + 1}>
-        {titles.map((title, index) => <span key={title} className={index <= slide ? 'filled' : ''} />)}
-      </div>}
-      <div className="story-nav">
-        {slide === 6 && !editing ? <button className="secondary" onClick={() => { setReplay(true); setNotice(''); move(0) }}><RotateCcw size={18} /> Rever experiência</button> :
-          <button className="icon-button" aria-label="Voltar" disabled={slide === 0 || slide === 3 || editing || locked || moving} onClick={() => void move(slide - 1)}><ArrowLeft size={20} /></button>}
-        <Controls settings={settings} audio={event.audio} />
-        {slide === 6 && !editing && <button className="secondary" onClick={() => { setNotice(''); setEditing(true) }}><PenLine size={18} /> Editar meu pedido</button>}
-      </div>
-    </header>
-    <AnimatePresence mode="wait" initial={false}>
+    {!editing && <div className="story-progress" role="progressbar" aria-label={titles[slide]} aria-valuemin={1} aria-valuemax={7} aria-valuenow={slide + 1}>
+      {titles.map((title, index) => <span key={title} className={index <= slide ? 'filled' : ''} />)}
+    </div>}
+    <div className="scene-slot"><AnimatePresence mode="wait" initial={false}>
       <motion.main key={editing ? 'edit' : slide} ref={focusScene} tabIndex={-1} className="scene"
         initial={settings.gentle ? false : { opacity: 0, y: 22, scale: .98, rotate: 1, filter: 'blur(4px)' }}
         animate={{ opacity: 1, y: 0, scale: 1, rotate: 0, filter: 'none' }}
         exit={settings.gentle ? { opacity: 1 } : { opacity: 0, y: -16, scale: .98, rotate: -1, filter: 'blur(4px)' }}
         transition={{ duration: settings.gentle ? 0 : .31, ease: [.22, .65, .3, 1] }}
-        onTouchStart={event => { gesture.current = event.touches[0].clientX }}
+        onTouchStart={event => {
+          const touch = event.touches[0]
+          gesture.current = { x: touch.clientX, y: touch.clientY }
+        }}
+        onTouchCancel={() => { gesture.current = null }}
         onTouchEnd={event => {
           const start = gesture.current
           gesture.current = null
           if (start === null || locked || editing || slide === 3 || slide >= 5 || (event.target as Element).closest('button,a,input,textarea')) return
-          const distance = event.changedTouches[0].clientX - start
-          if (distance < -90) move(slide + 1)
-          if (distance > 90 && slide > 0) move(slide - 1)
+          const touch = event.changedTouches[0]
+          const distance = touch.clientX - start.x
+          if (Math.abs(distance) <= Math.abs(touch.clientY - start.y)) return
+          if (distance < -90) void move(slide + 1)
+          if (distance > 90 && slide > 0) void move(slide - 1)
         }}>
         <StoryCard theme={editing ? 'edit' : themes[slide]} gentle={settings.gentle}>
           {content}
-          {notice && slide === 6 && !editing && <p role="status" className="saved-notice">{notice}</p>}
           {error && <p role="alert" className="error">{error}</p>}
         </StoryCard>
-    </motion.main></AnimatePresence>
-    <footer className="story-footer">
-      {replay && slide !== 3 && slide !== 5 && <button type="button" className="text-button" disabled={locked} onClick={() => void leaveReplay()}>Pular para o resultado</button>}
-      {slide !== 3 && slide !== 5 && !editing && <button type="button" className="text-button" disabled={locked || leaving} onClick={() => void logout()}><LogOut size={17} /> Sair ou trocar de participante</button>}
-      {slide === 6 && !editing && <span><LockKeyhole size={14} /> Seu resultado é privado.</span>}
-    </footer>
+    </motion.main></AnimatePresence></div>
+    {(complete || canSkip || canLeave) && <footer className="story-footer">
+      {complete && <div className="story-final-actions">
+        <button type="button" className="secondary" onClick={() => { setReplay(true); setNotice(null); void move(0) }}><RotateCcw size={18} /> Rever apresentação</button>
+        <button type="button" className="secondary" onClick={() => { setNotice(null); setEditing(true) }}><PenLine size={18} /> Editar meu pedido</button>
+      </div>}
+      <div className="story-footer-links">
+        {canSkip && <button type="button" className="text-button" disabled={locked} onClick={() => void leaveReplay()}>Pular para o resultado</button>}
+        {canLeave && <button type="button" className="text-button" disabled={locked || leaving} onClick={() => void logout()}><LogOut size={15} /> Sair ou trocar de participante</button>}
+      </div>
+    </footer>}
+    <div className="story-notifications" role="status">
+      <AnimatePresence initial={false}>
+        {notice && <motion.div className="story-toast" key={notice.text}
+          initial={settings.gentle ? false : { opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }} transition={{ duration: settings.gentle ? 0 : .2 }}>
+          <Check size={17} aria-hidden="true" /> {notice.text}
+        </motion.div>}
+      </AnimatePresence>
+    </div>
   </div>
 }
