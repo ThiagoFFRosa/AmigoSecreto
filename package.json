@@ -1,0 +1,27 @@
+{
+  "name": "amigo-secreto-2026",
+  "private": true,
+  "type": "module",
+  "engines": {"node": "^22.12.0 || ^24.0.0"},
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "start": "node --env-file-if-exists=.env backend/dist/server.js",
+    "admin": "node --env-file-if-exists=.env --import tsx backend/src/admin.ts",
+    "migrate": "npm run admin -- migrate",
+    "seed": "npm run admin -- seed",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^22.0.0",
+    "@types/supertest": "^6.0.3",
+    "concurrently": "^9.2.1",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.7"
+  }
+}
