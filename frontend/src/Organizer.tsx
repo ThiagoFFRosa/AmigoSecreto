@@ -4,11 +4,12 @@ import { api, ApiError, message } from './api'
 import './organizer.css'
 
 type Person = { id: string; name: string; invited: boolean }
-type Dashboard = { name: string; year: number; drawn: boolean; enabled: boolean; roster: string; participants: Person[] }
+type Dashboard = { name: string; year: number; drawn: boolean; enabled: boolean; version: number; roster: string; participants: Person[] }
 type Invitation = { name: string; code: string; url: string }
-type Action = { kind: 'draw' } | { kind: 'remove'; person: Person } | { kind: 'replace'; person: Person }
+type Action = { kind: 'draw' } | { kind: 'reset' } | { kind: 'remove'; person: Person } | { kind: 'replace'; person: Person }
 const actionCopy = {
   draw: { title: 'Confirmar sorteio', button: 'Realizar sorteio' },
+  reset: { title: 'Resetar sorteio', button: 'Apagar resultados' },
   remove: { title: 'Remover participante', button: 'Remover participante' },
   replace: { title: 'Gerar outro código', button: 'Substituir código' },
 }
@@ -107,6 +108,9 @@ export default function Organizer() {
           if (failure instanceof ApiError && failure.status === 409) await refresh()
           throw failure
         }
+      } else if (action.kind === 'reset') {
+        await api('/organizer/draw/reset', 'POST', { confirm: true, version: dashboard.version })
+        setStatus('Sorteio resetado. A lista está liberada para edição.')
       } else if (action.kind === 'remove') {
         await api('/organizer/participants/' + action.person.id, 'DELETE')
         if (editing?.id === action.person.id) { setEditing(null); setName('') }
@@ -182,7 +186,10 @@ export default function Organizer() {
             <div><dt>Participantes ativos</dt><dd>{count}</dd></div>
             <div><dt>Códigos gerados</dt><dd>{invitations} de {count}</dd></div>
           </dl>
-          {dashboard.drawn ? <p className="organizer-done"><Check size={18} /> Sorteio realizado</p> : <>
+          {dashboard.drawn ? <>
+            <p className="organizer-done"><Check size={18} /> Sorteio realizado</p>
+            <button className="secondary" disabled={busy} onClick={() => openDialog({ kind: 'reset' })}>Resetar sorteio</button>
+          </> : <>
             <p>Cada pessoa tira outra da lista e é sorteada uma única vez. Os resultados aparecem no convite de cada participante.</p>
             {!dashboard.enabled && <p>O sorteio está desativado nas configurações do evento.</p>}
             <button className="primary" disabled={busy || count < 2 || !dashboard.enabled} onClick={() => openDialog({ kind: 'draw' })}>
@@ -215,6 +222,7 @@ export default function Organizer() {
       {action && <form onSubmit={confirm}>
         <h2>{actionCopy[action.kind].title}</h2>
         <p>{action.kind === 'draw' ? 'O sorteio será realizado com os ' + count + ' participantes cadastrados. A lista ficará bloqueada após a confirmação.' :
+          action.kind === 'reset' ? 'Isso apaga todos os resultados, inclusive os já revelados, e reinicia a cerimônia. Os participantes, códigos e pedidos ficam disponíveis para o novo sorteio.' :
           action.kind === 'remove' ? action.person.name + ' sairá da lista de participantes do sorteio.' :
             'O código anterior de ' + action.person.name + ' deixará de funcionar.'}</p>
         <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> Confirmo esta ação</label>

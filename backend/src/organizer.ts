@@ -64,8 +64,8 @@ export function organizerRoutes(db: Store, settings: Config, loginLimit: Request
   })
   router.get('/state', (_req, res) => {
     const people = participants()
-    const { name, year, drawn_at, draw_enabled } = event(db)
-    res.json({ name, year, drawn: !!drawn_at, enabled: !!draw_enabled, roster: roster(people),
+    const { name, year, drawn_at, draw_enabled, draw_version } = event(db)
+    res.json({ name, year, drawn: !!drawn_at, enabled: !!draw_enabled, version: draw_version, roster: roster(people),
       participants: people.map(person => ({ ...person, invited: !!person.invited })) })
   })
   router.post('/participants', (req, res) => {
@@ -109,6 +109,23 @@ export function organizerRoutes(db: Store, settings: Config, loginLimit: Request
       return draw(db)
     }).immediate()
     res.json({ count })
+  })
+  router.post('/draw/reset', (req, res) => {
+    const { version } = z.object({ confirm: z.literal(true), version: z.number().int().positive() }).parse(req.body)
+    db.transaction(() => {
+      const current = event(db)
+      if (!current.drawn_at || current.draw_version !== version) {
+        throw new AppError(409, 'O sorteio mudou. Atualize o painel antes de tentar novamente.')
+      }
+      db.exec(`
+        DELETE FROM rounds;
+        UPDATE ceremony SET stage='waiting',current=NULL,revision=revision+1;
+        DELETE FROM assignments;
+        UPDATE participants SET result_revealed_at=NULL,onboarding_completed_at=NULL,experience_step=0;
+        UPDATE event SET drawn_at=NULL WHERE id=1;
+      `)
+    }).immediate()
+    res.sendStatus(204)
   })
   return router
 }

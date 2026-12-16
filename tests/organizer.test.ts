@@ -54,3 +54,31 @@ it('protege a lista e os convites e só registra o sorteio após confirmar a lis
     rmSync(settings.directory, { recursive: true, force: true })
   }
 })
+
+it('permite ao organizador resetar um sorteio revelado e cadastrar outra pessoa', async () => {
+  const { db, settings, people } = fixture()
+  try {
+    const service = createApp(db, settings)
+    const organizer = request.agent(service)
+    const guest = request.agent(service)
+    const post = (agent: typeof organizer, path: string) =>
+      agent.post(path).set('Origin', settings.origin).set('X-Natal-Request', '1')
+    await post(organizer, '/api/organizer/auth').send({ code: createOrganizerCode(db, settings.secret) }).expect(204)
+    const { body } = await organizer.get('/api/organizer/state').expect(200)
+    await post(organizer, '/api/organizer/draw').send({ confirm: true, roster: body.roster }).expect(200)
+    await post(guest, '/api/auth/code').send({ code: codes[0] }).expect(204)
+    await post(guest, '/api/me/reveal').expect(200)
+    await post(guest, '/api/organizer/draw/reset').send({ confirm: true, version: 1 }).expect(401)
+    await post(organizer, '/api/organizer/draw/reset').send({ confirm: true, version: 1 }).expect(204)
+    await guest.get('/api/me').expect(200).expect(response => {
+      expect(response.body).toMatchObject({ revealed: false, available: false, step: 0 })
+    })
+    await post(organizer, '/api/organizer/participants').send({ name: 'Participante novo' }).expect(204)
+    const updated = await organizer.get('/api/organizer/state').expect(200)
+    await post(organizer, '/api/organizer/draw').send({ confirm: true, roster: updated.body.roster }).expect(200, { count: people.length + 1 })
+    await post(organizer, '/api/organizer/draw/reset').send({ confirm: true, version: 1 }).expect(409)
+  } finally {
+    db.close()
+    rmSync(settings.directory, { recursive: true, force: true })
+  }
+})
